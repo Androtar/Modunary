@@ -1,1 +1,70 @@
-/* Reserved for component-scoped tweaks; global theme lives in index.css. */
+.compatibility-toolbar {
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.compatibility-filter,
+.compatibility-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+}
+
+.compatibility-filter {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.compatibility-filter select {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+.compatibility-version {
+  margin-bottom: 0.75rem;
+}
+
+.mods-table.compatibility-table td {
+  vertical-align: top;
+}
+
+.compatibility-module-id {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.compatibility-status {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.compatibility-status.attention {
+  border-color: #8a6a2a;
+  color: #ecd9a0;
+}
+
+.compatibility-status.clear {
+  border-color: var(--ok);
+  color: #c5dfc2;
+}
+
+.compatibility-findings {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.compatibility-findings li + li {
+  margin-top: 0.25rem;
+}

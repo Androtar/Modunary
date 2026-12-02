@@ -13,11 +13,20 @@ import type {
   StoreSearchResult,
 } from '../electron/types'
 import { EMPTY_STORE } from '../electron/types'
+import { CompatibilityPanel } from './CompatibilityPanel'
 import './App.css'
 
 const logoUrl = '/modunary-logo.png'
 
-type Tab = 'mods' | 'stores' | 'settings' | 'about'
+const profileTabs = {
+  mods: 'Mods',
+  compatibility: 'Compatibility',
+  stores: 'Mod stores',
+  settings: 'Paths & version',
+  about: 'How it works',
+} as const
+
+type Tab = keyof typeof profileTabs
 type StoreKind = 'nexus' | 'steam' | 'moddb'
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
@@ -1272,19 +1281,14 @@ export default function App() {
             ) : null}
 
             <div className="toolbar-group">
-              {(['mods', 'stores', 'settings', 'about'] as Tab[]).map((t) => (
+              {(Object.keys(profileTabs) as Tab[]).map((t) => (
                 <button
                   key={t}
                   className={`btn ${tab === t ? 'primary' : 'ghost'}`}
+                  aria-pressed={tab === t}
                   onClick={() => setTab(t)}
                 >
-                  {t === 'mods'
-                    ? 'Mods'
-                    : t === 'stores'
-                      ? 'Mod stores'
-                      : t === 'settings'
-                        ? 'Paths & version'
-                        : 'How it works'}
+                  {profileTabs[t]}
                 </button>
               ))}
             </div>
@@ -1384,6 +1388,16 @@ export default function App() {
                   </table>
                 </div>
               </section>
+            )}
+
+            {tab === 'compatibility' && (
+              <CompatibilityPanel
+                key={selected.id}
+                profile={selected}
+                gameInstallPath={store.gameInstallPath}
+                isActiveProfile={selected.id === store.activeProfileId}
+                paused={busy || activateLaunchBlocked}
+              />
             )}
 
             {tab === 'stores' && (
