@@ -11,7 +11,8 @@ import {
   startSteamBusyMonitor,
   subscribeActivateLock,
 } from './services/activateLock'
-import { discoverGame } from './services/discovery'
+import { scanCompatibility } from './services/compatibility'
+import { detectGameVersion, discoverGame } from './services/discovery'
 import { computeLoadOrder, scanModuleDependencies } from './services/loadOrder'
 import {
   downloadUrlToVault,
@@ -19,8 +20,8 @@ import {
   importWorkshopFolder,
   importZipToVault,
 } from './services/installMod'
-import { launchProfile } from './services/launch'
-import { ensureAppDirs, findWorkshopContentPath, getVaultPath } from './services/paths'
+import { detectBlse, launchProfile } from './services/launch'
+import { ensureAppDirs, findWorkshopContentPath, getVaultPath, resolvePaths } from './services/paths'
 import {
   addModulesToProfile,
   createProfile,
@@ -395,6 +396,22 @@ function registerIpc() {
       const discovery = discoverGame(store.gameInstallPath, store.documentsPath)
       const deps = scanModuleDependencies(discovery.modulesPath, profile.mods)
       return computeLoadOrder(profile.mods, deps)
+    }),
+  )
+  ipcMain.handle(
+    'profiles:scanCompatibility',
+    wrapIpc('profiles:scanCompatibility', (_e, id: string) => {
+      const store = getStoreSnapshot()
+      const profile = store.profiles.find((p) => p.id === id)
+      if (!profile) throw new Error('Profile not found.')
+      const paths = resolvePaths(store.gameInstallPath, store.documentsPath)
+      return scanCompatibility(profile, {
+        modulesPath: paths.modulesPath,
+        vaultPath: paths.vaultPath,
+        installedGameVersion: detectGameVersion(paths.gameInstallPath),
+        isActiveProfile: store.activeProfileId === id,
+        blseInstalled: detectBlse(paths.gameInstallPath).installed,
+      })
     }),
   )
   ipcMain.handle(

@@ -6,6 +6,7 @@ import type {
   ActivateResult,
   AppStore,
   CollectionInstallProgress,
+  CompatibilityReport,
   CreateProfileInput,
   GameDiscovery,
   LaunchResult,
@@ -36,6 +37,7 @@ export interface BannerlordApi {
   ) => Promise<ModProfile>
   undoLoadOrder: (id: string) => Promise<ModProfile>
   scanLoadOrder: (id: string) => Promise<LoadOrderScanResult>
+  scanCompatibility: (id: string) => Promise<CompatibilityReport>
   listSteamVersions: () => Promise<{ options: SteamVersionOption[]; notes: string[] }>
   setModEnabled: (id: string, modId: string, enabled: boolean) => Promise<ModProfile>
   syncModsFromDisk: (id: string) => Promise<{ profile: ModProfile; added: number }>
@@ -133,6 +135,7 @@ const api: BannerlordApi = {
     ipcRenderer.invoke('profiles:reorderMods', id, orderedIds, options),
   undoLoadOrder: (id) => ipcRenderer.invoke('profiles:undoLoadOrder', id),
   scanLoadOrder: (id) => ipcRenderer.invoke('profiles:scanLoadOrder', id),
+  scanCompatibility: (id) => ipcRenderer.invoke('profiles:scanCompatibility', id),
   listSteamVersions: () => ipcRenderer.invoke('steam:listVersions'),
   setModEnabled: (id, modId, enabled) =>
     ipcRenderer.invoke('profiles:setModEnabled', id, modId, enabled),

@@ -307,6 +307,23 @@ export interface LoadOrderScanResult {
   notes: string[]
 }
 
+export type CompatibilityStatus = 'clear' | 'attention' | 'unknown' | 'disabled'
+
+export interface ModCompatibility {
+  id: string
+  name: string
+  version: string
+  status: CompatibilityStatus
+  findings: string[]
+}
+
+export interface CompatibilityReport {
+  targetGameVersion: string | null
+  installedGameVersion: string | null
+  gameVersionStatus: 'match' | 'mismatch' | 'unknown'
+  mods: ModCompatibility[]
+}
+
 export interface LaunchResult {
   ok: boolean
   mode: 'blse' | 'steam'

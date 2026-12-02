@@ -13,6 +13,14 @@ const xmlParser = new XMLParser({
 
 const OFFICIAL_ORDER = [...OFFICIAL_MODULE_IDS]
 
+export interface ModuleRequirement {
+  id: string
+  version: string
+  optional: boolean
+  incompatible: boolean
+  order: 'before' | 'after' | null
+}
+
 export interface ModuleDependencyInfo {
   id: string
   folderName: string
@@ -22,6 +30,11 @@ export interface ModuleDependencyInfo {
   loadBeforeThis: string[]
   /** Modules that must load after this one. */
   loadAfterThis: string[]
+}
+
+interface ModuleManifest extends ModuleDependencyInfo {
+  version: string
+  requirements: ModuleRequirement[]
 }
 
 function attrOrText(node: unknown): string {
@@ -41,10 +54,16 @@ function asArray<T>(value: T | T[] | undefined | null): T[] {
   return Array.isArray(value) ? value : [value]
 }
 
-export function parseModuleDependencies(subModulePath: string): ModuleDependencyInfo | null {
+function xmlField(node: unknown, name: string): string {
+  if (typeof node !== 'object' || node === null) return ''
+  const fields = node as Record<string, unknown>
+  return attrOrText(fields[`@_${name}`]) || attrOrText(fields[name])
+}
+
+export function parseModuleDependencies(subModulePath: string): ModuleManifest | null {
   try {
     const raw = fs.readFileSync(subModulePath, 'utf8')
-    const doc = xmlParser.parse(raw)
+    const doc = xmlParser.parse(raw, true)
     const root = doc?.ModuleInfo ?? doc?.Module ?? doc
     if (!root) return null
     const id = attrOrText(root.Id) || attrOrText(root.Name)
@@ -52,37 +71,55 @@ export function parseModuleDependencies(subModulePath: string): ModuleDependency
     if (!id) return null
 
     const dependsOn: string[] = []
+    const requirements = new Map<string, ModuleRequirement>()
     for (const dep of asArray(root.DependedModules?.DependedModule)) {
-      const depId =
-        attrOrText(dep) ||
-        (typeof dep === 'object' && dep ? attrOrText((dep as { Id?: unknown }).Id) : '') ||
-        (typeof dep === 'object' && dep && '@_Id' in dep
-          ? String((dep as { '@_Id': string })['@_Id'])
-          : '')
-      // Attribute form: <DependedModule Id="X" />
-      const fromAttr =
-        typeof dep === 'object' && dep && '@_Id' in dep
-          ? String((dep as { '@_Id': string })['@_Id'])
-          : ''
-      const resolved = fromAttr || depId
-      if (resolved) dependsOn.push(resolved)
+      const depId = xmlField(dep, 'Id') || attrOrText(dep)
+      if (!depId) continue
+      dependsOn.push(depId)
+      requirements.set(depId.toLowerCase(), {
+        id: depId,
+        version: xmlField(dep, 'DependentVersion'),
+        optional: /^true$/i.test(xmlField(dep, 'Optional')),
+        incompatible: false,
+        order: 'before',
+      })
+    }
+
+    for (const node of asArray(root.ModulesToLoadAfterThis?.Module)) {
+      const id = xmlField(node, 'Id')
+      if (!id || requirements.has(id.toLowerCase())) continue
+      requirements.set(id.toLowerCase(), {
+        id, version: '', optional: true, incompatible: false, order: 'after',
+      })
     }
 
     const loadBeforeThis: string[] = []
     const loadAfterThis: string[] = []
     for (const meta of asArray(root.DependedModuleMetadatas?.DependedModuleMetadata)) {
-      if (!meta || typeof meta !== 'object') continue
-      const mid =
-        '@_id' in meta
-          ? String((meta as { '@_id': string })['@_id'])
-          : attrOrText((meta as { id?: unknown }).id)
-      const order =
-        '@_order' in meta
-          ? String((meta as { '@_order': string })['@_order'])
-          : attrOrText((meta as { order?: unknown }).order)
+      const mid = xmlField(meta, 'id')
       if (!mid) continue
-      if (/LoadBeforeThis/i.test(order)) loadBeforeThis.push(mid)
-      if (/LoadAfterThis/i.test(order)) loadAfterThis.push(mid)
+      const order = xmlField(meta, 'order')
+      const before = /LoadBeforeThis/i.test(order)
+      const after = /LoadAfterThis/i.test(order)
+      if (before) loadBeforeThis.push(mid)
+      if (after) loadAfterThis.push(mid)
+      const legacy = requirements.get(mid.toLowerCase())
+      const incompatible = /^true$/i.test(xmlField(meta, 'incompatible'))
+      requirements.set(mid.toLowerCase(), {
+        id: mid,
+        version: xmlField(meta, 'version') || (incompatible ? '' : legacy?.version ?? ''),
+        optional: /^true$/i.test(xmlField(meta, 'optional')),
+        incompatible,
+        order: before ? 'before' : after ? 'after' : legacy?.order ?? null,
+      })
+    }
+
+    for (const node of asArray(root.IncompatibleModules?.Module)) {
+      const id = xmlField(node, 'Id')
+      if (!id) continue
+      requirements.set(id.toLowerCase(), {
+        id, version: '', optional: true, incompatible: true, order: null,
+      })
     }
 
     return {
@@ -92,6 +129,8 @@ export function parseModuleDependencies(subModulePath: string): ModuleDependency
       dependsOn,
       loadBeforeThis,
       loadAfterThis,
+      version: attrOrText(root.Version),
+      requirements: [...requirements.values()],
     }
   } catch {
     return null
